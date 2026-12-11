@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Registro de Colportaje — Control de Ventas y 10%</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Orbes luminosos de fondo para resaltar el efecto cristal -->
+  <div class="bg-orbs" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <div class="container">
+    <!-- Encabezado y métricas -->
+    <header class="glass-panel header-card">
+      <div class="title-group">
+        <span class="pill-tag">CONTROL DE INVENTARIO Y VENTAS</span>
+        <h1>Registro de Colportaje</h1>
+        <p>Administra tus costos, precios al público, ganancias y el 10% del total vendido.</p>
+      </div>
+
+      <div class="kpi-grid" aria-label="Resumen financiero">
+        <article class="glass-subcard kpi-card">
+          <span class="kpi-label">Total Vendido</span>
+          <strong class="kpi-value" id="totalVentas">$0.00</strong>
+        </article>
+
+        <article class="glass-subcard kpi-card kpi-highlight">
+          <span class="kpi-label">10% de Ventas Totales</span>
+          <strong class="kpi-value" id="diezPorCiento">$0.00</strong>
+        </article>
+
+        <article class="glass-subcard kpi-card">
+          <span class="kpi-label">Costo Total Compra</span>
+          <strong class="kpi-value" id="totalCompra">$0.00</strong>
+        </article>
+
+        <article class="glass-subcard kpi-card kpi-profit">
+          <span class="kpi-label">Ganancia Bruta</span>
+          <strong class="kpi-value" id="gananciaTotal">$0.00</strong>
+        </article>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Formulario de captura -->
+      <section class="glass-panel form-section" aria-labelledby="form-title">
+        <div class="section-head">
+          <h2 id="form-title">Registrar venta de libro</h2>
+          <p>Ingresa el libro, su costo de adquisición y el precio al que se vendió.</p>
+        </div>
+
+        <form id="colportajeForm" class="glass-form" novalidate>
+          <div class="input-group">
+            <label for="nombreLibro">Nombre del libro <span class="req">*</span></label>
+            <input
+              type="text"
+              id="nombreLibro"
+              placeholder="Ej. El Conflicto de los Siglos"
+              required
+              autocomplete="off"
+            />
+          </div>
+
+          <div class="input-row">
+            <div class="input-group">
+              <label for="precioCompra">Precio de compra <span class="req">*</span></label>
+              <div class="currency-wrap">
+                <span>$</span>
+                <input
+                  type="number"
+                  id="precioCompra"
+                  step="0.01"
+                  min="0"
+                  placeholder="0.00"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="input-group">
+              <label for="precioVenta">Precio de venta <span class="req">*</span></label>
+              <div class="currency-wrap">
+                <span>$</span>
+                <input
+                  type="number"
+                  id="precioVenta"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="0.00"
+                  required
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label for="cantidadLibros">Cantidad vendida</label>
+            <input
+              type="number"
+              id="cantidadLibros"
+              min="1"
+              step="1"
+              value="1"
+            />
+          </div>
+
+          <!-- Vista previa en tiempo real -->
+          <div class="glass-subcard preview-box">
+            <div>
+              <span>Venta de este registro:</span>
+              <strong id="previewVenta">$0.00</strong>
+            </div>
+            <div>
+              <span>10% de este registro:</span>
+              <strong id="previewDiez" class="accent-cyan">$0.00</strong>
+            </div>
+          </div>
+
+          <p class="error-msg" id="errorMsg" role="alert"></p>
+
+          <button type="submit" class="btn-glass-primary">
+            Agregar al Registro
+          </button>
+        </form>
+      </section>
+
+      <!-- Lista de libros registrados -->
+      <section class="glass-panel list-section" aria-labelledby="list-title">
+        <div class="list-header">
+          <div>
+            <h2 id="list-title">Libros vendidos</h2>
+            <p id="contadorText">0 libros registrados</p>
+          </div>
+
+          <div class="list-controls">
+            <input
+              type="search"
+              id="buscador"
+              placeholder="Buscar libro..."
+              aria-label="Buscar libro"
+            />
+            <button type="button" id="btnLimpiarTodo" class="btn-glass-danger" title="Borrar todos los registros">
+              Vaciar lista
+            </button>
+          </div>
+        </div>
+
+        <div id="listaLibros" class="books-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "registro_colportaje_glass_v1";
+
+      const form = document.getElementById("colportajeForm");
+      const libroInput = document.getElementById("nombreLibro");
+      const compraInput = document.getElementById("precioCompra");
+      const ventaInput = document.getElementById("precioVenta");
+      const cantidadInput = document.getElementById("cantidadLibros");
+      const errorMsg = document.getElementById("errorMsg");
+
+      const previewVenta = document.getElementById("previewVenta");
+      const previewDiez = document.getElementById("previewDiez");
+
+      const totalVentasEl = document.getElementById("totalVentas");
+      const diezPorCientoEl = document.getElementById("diezPorCiento");
+      const totalCompraEl = document.getElementById("totalCompra");
+      const gananciaTotalEl = document.getElementById("gananciaTotal");
+
+      const listaEl = document.getElementById("listaLibros");
+      const contadorText = document.getElementById("contadorText");
+      const buscadorInput = document.getElementById("buscador");
+      const btnLimpiarTodo = document.getElementById("btnLimpiarTodo");
+
+      let registros = cargarDatos();
+      let filtroTexto = "";
+
+      const moneda = new Intl.NumberFormat("es-MX", {
+        style: "currency",
+        currency: "MXN",
+        minimumFractionDigits: 2
+      });
+
+      function cargarDatos() {
+        try {
+          const data = localStorage.getItem(STORAGE_KEY);
+          return data ? JSON.parse(data) : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function guardarDatos() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(registros));
+      }
+
+      function actualizarPreview() {
+        const venta = parseFloat(ventaInput.value) || 0;
+        const cantidad = Math.max(1, parseInt(cantidadInput.value, 10) || 1);
+        const subtotalVenta = venta * cantidad;
+        const diez = subtotalVenta * 0.10;
+
+        previewVenta.textContent = moneda.format(subtotalVenta);
+        previewDiez.textContent = moneda.format(diez);
+      }
+
+      ventaInput.addEventListener("input", actualizarPreview);
+      cantidadInput.addEventListener("input", actualizarPreview);
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        errorMsg.textContent = "";
+
+        const nombre = libroInput.value.trim();
+        const compra = parseFloat(compraInput.value);
+        const venta = parseFloat(ventaInput.value);
+        const cantidad = parseInt(cantidadInput.value, 10) || 1;
+
+        if (!nombre) {
+          errorMsg.textContent = "Por favor escribe el nombre del libro.";
+          libroInput.focus();
+          return;
+        }
+        if (isNaN(compra) || compra < 0) {
+          errorMsg.textContent = "Ingresa un precio de compra válido (0 o mayor).";
+          compraInput.focus();
+          return;
+        }
+        if (isNaN(venta) || venta <= 0) {
+          errorMsg.textContent = "Ingresa un precio de venta válido mayor a $0.00.";
+          ventaInput.focus();
+          return;
+        }
+        if (cantidad < 1) {
+          errorMsg.textContent = "La cantidad debe ser al menos 1.";
+          cantidadInput.focus();
+          return;
+        }
+
+        const nuevo = {
+          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+          nombre,
+          compraUnit: Number(compra.toFixed(2)),
+          ventaUnit: Number(venta.toFixed(2)),
+          cantidad,
+          fecha: new Date().toLocaleDateString("es-MX", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+          })
+        };
+
+        registros.unshift(nuevo);
+        guardarDatos();
+        form.reset();
+        cantidadInput.value = "1";
+        actualizarPreview();
+        render();
+      });
+
+      window.eliminarItem = function (id) {
+        registros = registros.filter((item) => item.id !== id);
+        guardarDatos();
+        render();
+      };
+
+      btnLimpiarTodo.addEventListener("click", () => {
+        if (registros.length === 0) return;
+        registros = [];
+        guardarDatos();
+        render();
+      });
+
+      buscadorInput.addEventListener("input", (e) => {
+        filtroTexto = e.target.value.trim().toLowerCase();
+        render();
+      });
+
+      function escapeHtml(str) {
+        const div = document.createElement("div");
+        div.textContent = str;
+        return div.innerHTML;
+      }
+
+      function renderTotales() {
+        const sumaVentas = registros.reduce((acc, r) => acc + r.ventaUnit * r.cantidad, 0);
+        const sumaCompras = registros.reduce((acc, r) => acc + r.compraUnit * r.cantidad, 0);
+        const diezPorCiento = sumaVentas * 0.10;
+        const ganancia = sumaVentas - sumaCompras;
+
+        totalVentasEl.textContent = moneda.format(sumaVentas);
+        diezPorCientoEl.textContent = moneda.format(diezPorCiento);
+        totalCompraEl.textContent = moneda.format(sumaCompras);
+        gananciaTotalEl.textContent = moneda.format(ganancia);
+      }
+
+      function render() {
+        renderTotales();
+
+        const visibles = registros.filter((r) =>
+          r.nombre.toLowerCase().includes(filtroTexto)
+        );
+
+        const totalEjemplares = visibles.reduce((acc, r) => acc + r.cantidad, 0);
+        contadorText.textContent = `${visibles.length} ${visibles.length === 1 ? "registro" : "registros"} (${totalEjemplares} ${totalEjemplares === 1 ? "libro" : "libros"})`;
+
+        if (visibles.length === 0) {
+          listaEl.innerHTML = `
+            <div class="glass-subcard empty-box">
+              <p class="empty-title">Sin registros para mostrar</p>
+              <p class="empty-desc">Agrega el primer libro en el panel izquierdo para calcular el total y su 10%.</p>
+            </div>
+          `;
+          return;
+        }
+
+        listaEl.innerHTML = visibles
+          .map((item) => {
+            const totalItemVenta = item.ventaUnit * item.cantidad;
+            const totalItemCompra = item.compraUnit * item.cantidad;
+            const gananciaItem = totalItemVenta - totalItemCompra;
+            const diezItem = totalItemVenta * 0.10;
+
+            return `
+              <article class="glass-subcard book-card">
+                <div class="book-top">
+                  <div>
+                    <span class="book-date">${escapeHtml(item.fecha)} · Cant: ${item.cantidad}</span>
+                    <h3 class="book-name">${escapeHtml(item.nombre)}</h3>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn-delete"
+                    title="Eliminar libro"
+                    aria-label="Eliminar ${escapeHtml(item.nombre)}"
+                    onclick="eliminarItem('${item.id}')"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div class="book-metrics">
+                  <div>
+                    <span>Compra</span>
+                    <strong>${moneda.format(totalItemCompra)}</strong>
+                  </div>
+                  <div>
+                    <span>Venta</span>
+                    <strong>${moneda.format(totalItemVenta)}</strong>
+                  </div>
+                  <div>
+                    <span>10% Venta</span>
+                    <strong class="accent-cyan">${moneda.format(diezItem)}</strong>
+                  </div>
+                  <div>
+                    <span>Ganancia</span>
+                    <strong class="${gananciaItem >= 0 ? "accent-green" : "accent-red"}">
+                      ${moneda.format(gananciaItem)}
+                    </strong>
+                  </div>
+                </div>
+              </article>
+            `;
+          })
+          .join("");
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>
